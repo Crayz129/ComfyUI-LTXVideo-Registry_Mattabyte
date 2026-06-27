@@ -7,8 +7,19 @@ from comfy.ldm.lightricks.model import (
     BasicTransformerBlock,
     LTXVModel,
     apply_rotary_emb,
-    precompute_freqs_cis,
+    generate_freq_grid_pytorch,
+    generate_freqs,
+    interleaved_freqs_cis,
 )
+
+# precompute_freqs_cis was removed as a standalone function in ComfyUI 0.26.x and
+# became a private method on LTXVModel. This shim restores the original interface.
+def precompute_freqs_cis(indices_grid, dim, out_dtype, theta=10000.0, max_pos=[20, 2048, 2048], use_middle_indices_grid=False, num_attention_heads=32):
+    indices = generate_freq_grid_pytorch(theta, indices_grid.shape[1], dim, indices_grid.device)
+    freqs = generate_freqs(indices, indices_grid, max_pos, use_middle_indices_grid)
+    n_elem = 2 * indices_grid.shape[1]
+    cos_freq, sin_freq = interleaved_freqs_cis(freqs, dim % n_elem)
+    return cos_freq.to(out_dtype), sin_freq.to(out_dtype), False
 from comfy.ldm.lightricks.symmetric_patchifier import latent_to_pixel_coords
 from torch import nn
 
